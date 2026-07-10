@@ -14,30 +14,30 @@ interface Activity {
   overtime_note: string | null
 }
 
-interface ActivitiesResponse {
+interface CalendarResponse {
   success: boolean
-  data: Activity[]
+  data: Record<string, Activity[]>
 }
 
-export const fetchActivitiesFn = createServerFn({ method: 'POST' })
+export const fetchCalendarFn = createServerFn({ method: 'POST' })
   .validator((payload: unknown) => {
     if (!payload || typeof payload !== 'object') throw new Error('Invalid payload')
     const obj = payload as Record<string, unknown>
-    if (typeof obj.startDate !== 'string') throw new Error('startDate is required')
-    if (typeof obj.endDate !== 'string') throw new Error('endDate is required')
+    if (typeof obj.year !== 'number') throw new Error('year is required')
+    if (typeof obj.month !== 'number') throw new Error('month is required')
     if (typeof obj.userId !== 'string') throw new Error('userId is required')
     if (typeof obj.token !== 'string') throw new Error('token is required')
     return {
-      startDate: obj.startDate,
-      endDate: obj.endDate,
+      year: obj.year,
+      month: obj.month,
       userId: obj.userId,
       token: obj.token,
     }
   })
   .handler(async ({ data }) => {
-    const url = new URL(`${API_UPSTREAM}/activities`)
-    url.searchParams.set('start_date', data.startDate)
-    url.searchParams.set('end_date', data.endDate)
+    const url = new URL(`${API_UPSTREAM}/activities/calendar`)
+    url.searchParams.set('year', String(data.year))
+    url.searchParams.set('month', String(data.month))
     url.searchParams.set('user_id', data.userId)
 
     const res = await fetch(url.toString(), {
@@ -47,6 +47,6 @@ export const fetchActivitiesFn = createServerFn({ method: 'POST' })
       },
     })
 
-    const json = (await res.json()) as ActivitiesResponse
+    const json = (await res.json()) as CalendarResponse
     return json
   })

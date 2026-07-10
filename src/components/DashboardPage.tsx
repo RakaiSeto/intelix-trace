@@ -11,7 +11,7 @@ import {
   CalendarDots,
   Warning,
 } from '@phosphor-icons/react'
-import { fetchActivitiesFn } from '#/lib/activities'
+import { fetchCalendarFn } from '#/lib/activities'
 
 interface Activity {
   act_id: string
@@ -41,7 +41,7 @@ export default function DashboardPage() {
   const now = new Date()
   const [year, setYear] = useState(now.getFullYear())
   const [month, setMonth] = useState(now.getMonth())
-  const [activities, setActivities] = useState<Activity[]>([])
+  const [activityMap, setActivityMap] = useState<Record<string, Activity[]>>({})
   const [loading, setLoading] = useState(false)
   const [searched, setSearched] = useState(false)
   const [selectedDay, setSelectedDay] = useState<number | null>(null)
@@ -59,15 +59,6 @@ export default function DashboardPage() {
   const userId = (user?.user_id as string) || (user?.username as string) || ''
   const userName = (user?.user_name as string) || userId
 
-  const activityMap = useMemo(() => {
-    const map: Record<string, Activity[]> = {}
-    for (const act of activities) {
-      const key = act.act_date.substring(0, 10)
-      if (!map[key]) map[key] = []
-      map[key].push(act)
-    }
-    return map
-  }, [activities])
 
   const days = DAYS_IN_MONTH(year, month)
   const firstDay = FIRST_DAY(year, month)
@@ -85,21 +76,18 @@ export default function DashboardPage() {
     setSearched(true)
     setError(null)
     setSelectedDay(null)
-    const startDate = ISO(year, month, 1)
-    const endDate = ISO(year, month, days)
     try {
       const token = localStorage.getItem('accessToken') || ''
-      const result = await fetchActivitiesFn({
-        data: { startDate, endDate, userId, token },
+      const result = await fetchCalendarFn({
+        data: { year, month: month + 1, userId, token },
       })
       if (result.success) {
-        setActivities(result.data)
+        setActivityMap(result.data)
       } else {
-        setActivities([])
+        setActivityMap({})
         setError('Failed to fetch activities. Please try again.')
       }
-    } catch (err) {
-      setActivities([])
+      setActivityMap({})
       const msg = err instanceof Error ? err.message : ''
       if (msg.includes('timeout') || msg.includes('Timeout') || msg.includes('abort')) {
         setError('API server not responding. The server may be temporarily unavailable.')
@@ -123,7 +111,7 @@ export default function DashboardPage() {
   function prevMonth() {
     setMonth(m => m === 0 ? 11 : m - 1)
     if (month === 0) setYear(y => y - 1)
-    setActivities([])
+    setActivityMap({})
     setSearched(false)
     setError(null)
     setSelectedDay(null)
@@ -132,7 +120,7 @@ export default function DashboardPage() {
   function nextMonth() {
     setMonth(m => m === 11 ? 0 : m + 1)
     if (month === 11) setYear(y => y + 1)
-    setActivities([])
+    setActivityMap({})
     setSearched(false)
     setError(null)
     setSelectedDay(null)
@@ -140,7 +128,7 @@ export default function DashboardPage() {
 
   function handleExport() {
     const rows = [['Date', 'Project', 'Task', 'Detail', 'Overtime']]
-    for (const act of activities) {
+    for (const act of Object.values(activityMap).flat()) {
       rows.push([
         act.act_date.substring(0, 10),
         act.act_project,
@@ -177,14 +165,14 @@ export default function DashboardPage() {
               <div className="flex items-center gap-2">
                 <select
                   value={month}
-                  onChange={e => { setMonth(Number(e.target.value)); setActivities([]); setSearched(false); setError(null); setSelectedDay(null) }}
+                  onChange={e => { setMonth(Number(e.target.value)); setActivityMap({}); setSearched(false); setError(null); setSelectedDay(null) }}
                   className="rounded-lg border border-[var(--input-border)] bg-[var(--input-bg)] px-2 py-1 text-xs text-[var(--ink)] outline-none"
                 >
                   {MONTHS.map((name, i) => <option key={i} value={i}>{name}</option>)}
                 </select>
                 <select
                   value={year}
-                  onChange={e => { setYear(Number(e.target.value)); setActivities([]); setSearched(false); setError(null); setSelectedDay(null) }}
+                  onChange={e => { setYear(Number(e.target.value)); setActivityMap({}); setSearched(false); setError(null); setSelectedDay(null) }}
                   className="rounded-lg border border-[var(--input-border)] bg-[var(--input-bg)] px-2 py-1 text-xs text-[var(--ink)] outline-none"
                 >
                   {Array.from({ length: 5 }, (_, i) => now.getFullYear() - 2 + i).map(y => (
@@ -200,7 +188,7 @@ export default function DashboardPage() {
                   {loading ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-white/30 border-t-white" /> : <MagnifyingGlass className="h-3 w-3" weight="bold" />}
                   Search
                 </button>
-                {activities.length > 0 && (
+                {Object.keys(activityMap).length > 0 && (
                   <button
                     type="button"
                     onClick={handleExport}
