@@ -225,7 +225,7 @@ export const generateLogbookPdf = createServerFn({ method: 'POST' })
       await writeFile(typstFile, typstContent, 'utf-8')
 
       // Compile with typst
-      await execFileAsync('typst', ['compile', typstFile, pdfFile])
+      await execFileAsync('/usr/local/bin/typst', ['compile', typstFile, pdfFile])
 
       // Read the PDF
       const pdfBuffer = await readFile(pdfFile)
