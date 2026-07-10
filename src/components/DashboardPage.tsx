@@ -101,12 +101,12 @@ export default function DashboardPage() {
     } catch (err) {
       setActivities([])
       const msg = err instanceof Error ? err.message : ''
-      if (msg.includes('timeout') || msg.includes('Timeout')) {
-        setError('Request timed out. The server may be unreachable. Please try again later.')
-      } else if (msg.includes('fetch') || msg.includes('NetworkError')) {
-        setError('Network error. Please check your connection and try again.')
+      if (msg.includes('timeout') || msg.includes('Timeout') || msg.includes('abort')) {
+        setError('API server not responding. The server may be temporarily unavailable.')
+      } else if (msg.includes('fetch') || msg.includes('NetworkError') || msg.includes('Failed to fetch')) {
+        setError('Unable to reach the API server. Please try again later.')
       } else {
-        setError('Something went wrong. Please try again.')
+        setError('An unexpected error occurred. Please try again.')
       }
     } finally {
       setLoading(false)
@@ -277,7 +277,7 @@ export default function DashboardPage() {
 
         {/* Calendar view */}
         {searched && (
-          <div className="flex min-h-0 flex-1 flex-col px-4 py-6 sm:px-8">
+          <div className="flex flex-col px-4 py-6 sm:px-8" style={{ height: '75dvh' }}>
             {/* Month nav */}
             <div className="mb-4 flex flex-shrink-0 items-center justify-between">
               <button type="button" onClick={prevMonth} className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--ink-soft)] transition-all duration-200 hover:border-[var(--border-strong)] hover:text-[var(--ink)]">
@@ -307,11 +307,11 @@ export default function DashboardPage() {
             )}
 
             {/* Calendar grid - max height constrained */}
-            <div className="mx-auto w-full max-w-3xl rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
+            <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
               {loading ? (
                 <SkeletonCalendar rows={rows} />
               ) : !error ? (
-                <div className="flex flex-col">
+                <div className="flex min-h-0 flex-1 flex-col">
                   {/* Day headers */}
                   <div className="mb-2 grid grid-cols-7 gap-1">
                     {DAYS.map(d => (
@@ -319,7 +319,7 @@ export default function DashboardPage() {
                     ))}
                   </div>
                   {/* Cells */}
-                  <div className="grid grid-cols-7 gap-1" style={{ gridTemplateRows: `repeat(${rows}, minmax(4rem, 1fr))` }}>
+                  <div className="grid min-h-0 flex-1 grid-cols-7 gap-1" style={{ gridTemplateRows: `repeat(${rows}, 1fr)` }}>
                     {Array.from({ length: firstDay }, (_, i) => <div key={`e-${i}`} />)}
                     {Array.from({ length: days }, (_, i) => {
                       const day = i + 1
@@ -334,7 +334,7 @@ export default function DashboardPage() {
                           key={day}
                           type="button"
                           onClick={() => setSelectedDay(isSelected ? null : day)}
-                          className={`group flex min-h-[4rem] flex-col rounded-xl border p-2 text-left transition-all duration-200 ${
+                          className={`group flex flex-col rounded-xl border p-2 text-left transition-all duration-200 ${
                             isSelected
                               ? 'border-[var(--accent)] bg-[var(--accent)]/8 ring-1 ring-[var(--accent)]/20'
                               : isToday
@@ -412,13 +412,13 @@ export default function DashboardPage() {
 
 function SkeletonCalendar({ rows }: { rows: number }) {
   return (
-    <div className="flex animate-pulse flex-col">
+    <div className="flex min-h-0 flex-1 flex-col animate-pulse">
       <div className="mb-2 grid grid-cols-7 gap-1">
         {DAYS.map(d => <div key={d} className="py-1.5 text-center text-[10px] font-semibold text-[var(--ink-muted)]/40">{d}</div>)}
       </div>
-      <div className="grid grid-cols-7 gap-1" style={{ gridTemplateRows: `repeat(${rows}, minmax(4rem, 1fr))` }}>
+      <div className="grid min-h-0 flex-1 grid-cols-7 gap-1" style={{ gridTemplateRows: `repeat(${rows}, 1fr)` }}>
         {Array.from({ length: rows * 7 }, (_, i) => (
-          <div key={i} className="min-h-[4rem] rounded-xl bg-[var(--surface-raised)] p-2">
+          <div key={i} className="rounded-xl bg-[var(--surface-raised)] p-2">
             <div className="mb-1 h-2.5 w-4 rounded bg-[var(--border)]" />
             {i % 3 === 0 && <div className="h-2 w-full rounded bg-[var(--border)]/50" />}
             {i % 5 === 0 && <div className="mt-0.5 h-2 w-3/4 rounded bg-[var(--border)]/30" />}
