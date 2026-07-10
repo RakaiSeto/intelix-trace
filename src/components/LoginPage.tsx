@@ -1,31 +1,48 @@
 'use client'
-
 import { useState } from 'react'
-import { Pulse, ArrowRight, Eye, EyeClosed, GithubLogo, GoogleLogo } from '@phosphor-icons/react'
+import { Pulse, ArrowRight, Eye, EyeClosed } from '@phosphor-icons/react'
+import { loginFn } from '#/lib/auth'
 
 export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false)
-  const [email, setEmail] = useState('')
+  const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
-  const [errors, setErrors] = useState<{ email?: string; password?: string }>({})
+  const [errors, setErrors] = useState<{ username?: string; password?: string; server?: string }>({})
   const [loading, setLoading] = useState(false)
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     const next: typeof errors = {}
 
-    if (!email) next.email = 'Email is required.'
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) next.email = 'Enter a valid email address.'
-
+    if (!username.trim()) next.username = 'Username is required.'
     if (!password) next.password = 'Password is required.'
-    else if (password.length < 8) next.password = 'Password must be at least 8 characters.'
 
     setErrors(next)
     if (Object.keys(next).length > 0) return
 
     setLoading(true)
-    // Simulate request
-    setTimeout(() => setLoading(false), 1500)
+    setErrors({})
+
+    try {
+      const result = await loginFn({ data: { username: username.trim(), password } })
+
+      if (!result.success) {
+        setErrors({ server: result.message || 'Login failed. Please check your credentials.' })
+        setLoading(false)
+        return
+      }
+
+      if (result.data) {
+        localStorage.setItem('accessToken', result.data.accessToken)
+        localStorage.setItem('refreshToken', result.data.refreshToken)
+        localStorage.setItem('user', JSON.stringify(result.data.user))
+      }
+
+      window.location.href = '/dashboard'
+    } catch {
+      setErrors({ server: 'Network error. Please try again.' })
+      setLoading(false)
+    }
   }
 
   return (
@@ -48,43 +65,45 @@ export default function LoginPage() {
               Welcome back
             </h1>
             <p className="text-sm text-[var(--ink-soft)]">
-              Sign in to your account to continue.
+              Sign in with your attendance account.
             </p>
           </div>
 
+          {/* Server error */}
+          {errors.server && (
+            <div className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600 rise-in">
+              {errors.server}
+            </div>
+          )}
+
           {/* Form */}
           <form onSubmit={handleSubmit} noValidate className="space-y-5 rise-in stagger-1">
-            {/* Email */}
+            {/* Username */}
             <div>
-              <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-[var(--ink)]">
-                Email address
+              <label htmlFor="username" className="mb-1.5 block text-sm font-medium text-[var(--ink)]">
+                Username
               </label>
               <input
-                id="email"
-                type="email"
-                autoComplete="email"
-                placeholder="you@company.com"
-                value={email}
-                onChange={(e) => { setEmail(e.target.value); setErrors((p) => ({ ...p, email: undefined })) }}
+                id="username"
+                type="text"
+                autoComplete="username"
+                placeholder="Enter your username"
+                value={username}
+                onChange={(e) => { setUsername(e.target.value); setErrors((p) => ({ ...p, username: undefined, server: undefined })) }}
                 className={`w-full rounded-xl border bg-[var(--input-bg)] px-4 py-2.5 text-sm text-[var(--ink)] outline-none transition-all duration-200 placeholder:text-[var(--ink-muted)] focus:ring-2 focus:ring-[var(--input-focus)] focus:border-[var(--accent)] ${
-                  errors.email ? 'border-red-400' : 'border-[var(--input-border)]'
+                  errors.username ? 'border-red-400' : 'border-[var(--input-border)]'
                 }`}
               />
-              {errors.email && (
-                <p className="mt-1.5 text-xs text-red-500">{errors.email}</p>
+              {errors.username && (
+                <p className="mt-1.5 text-xs text-red-500">{errors.username}</p>
               )}
             </div>
 
             {/* Password */}
             <div>
-              <div className="mb-1.5 flex items-center justify-between">
-                <label htmlFor="password" className="text-sm font-medium text-[var(--ink)]">
-                  Password
-                </label>
-                <a href="#" className="text-xs font-medium text-[var(--accent-dim)] hover:text-[var(--accent)]">
-                  Forgot password?
-                </a>
-              </div>
+              <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-[var(--ink)]">
+                Password
+              </label>
               <div className="relative">
                 <input
                   id="password"
@@ -92,7 +111,7 @@ export default function LoginPage() {
                   autoComplete="current-password"
                   placeholder="Enter your password"
                   value={password}
-                  onChange={(e) => { setPassword(e.target.value); setErrors((p) => ({ ...p, password: undefined })) }}
+                  onChange={(e) => { setPassword(e.target.value); setErrors((p) => ({ ...p, password: undefined, server: undefined })) }}
                   className={`w-full rounded-xl border bg-[var(--input-bg)] px-4 py-2.5 pr-10 text-sm text-[var(--ink)] outline-none transition-all duration-200 placeholder:text-[var(--ink-muted)] focus:ring-2 focus:ring-[var(--input-focus)] focus:border-[var(--accent)] ${
                     errors.password ? 'border-red-400' : 'border-[var(--input-border)]'
                   }`}
@@ -127,49 +146,14 @@ export default function LoginPage() {
               )}
             </button>
           </form>
-
-          {/* Divider */}
-          <div className="my-6 flex items-center gap-3 rise-in stagger-2">
-            <div className="h-px flex-1 bg-[var(--border)]" />
-            <span className="text-xs font-medium text-[var(--ink-muted)]">or continue with</span>
-            <div className="h-px flex-1 bg-[var(--border)]" />
-          </div>
-
-          {/* Social */}
-          <div className="grid grid-cols-2 gap-3 rise-in stagger-3">
-            <button
-              type="button"
-              className="flex items-center justify-center gap-2 rounded-xl border border-[var(--input-border)] bg-[var(--input-bg)] px-4 py-2.5 text-sm font-medium text-[var(--ink)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:shadow-md"
-            >
-              <GoogleLogo className="h-4 w-4" weight="bold" />
-              Google
-            </button>
-            <button
-              type="button"
-              className="flex items-center justify-center gap-2 rounded-xl border border-[var(--input-border)] bg-[var(--input-bg)] px-4 py-2.5 text-sm font-medium text-[var(--ink)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:shadow-md"
-            >
-              <GithubLogo className="h-4 w-4" weight="fill" />
-              GitHub
-            </button>
-          </div>
-
-          {/* Sign up link */}
-          <p className="mt-8 text-center text-sm text-[var(--ink-soft)] rise-in stagger-4">
-            Don&apos;t have an account?{' '}
-            <a href="#" className="font-semibold text-[var(--accent-dim)] hover:text-[var(--accent)]">
-              Create one
-            </a>
-          </p>
         </div>
       </div>
 
       {/* Right: Visual */}
       <div className="relative hidden overflow-hidden bg-[var(--ink)] lg:flex lg:items-center lg:justify-center">
-        {/* Gradient orbs */}
         <div className="pointer-events-none absolute -left-20 -top-20 h-[400px] w-[400px] rounded-full bg-[var(--accent)]/10 blur-[100px]" />
         <div className="pointer-events-none absolute -bottom-32 -right-20 h-[350px] w-[350px] rounded-full bg-emerald-500/8 blur-[80px]" />
 
-        {/* Grid pattern */}
         <div
           className="pointer-events-none absolute inset-0 opacity-[0.04]"
           style={{
@@ -179,37 +163,34 @@ export default function LoginPage() {
           }}
         />
 
-        {/* Content */}
         <div className="relative z-10 max-w-md px-10">
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5">
             <span className="flex h-1.5 w-1.5 rounded-full bg-[var(--accent)]" style={{ animation: 'pulse-ring 2s ease-in-out infinite' }} />
-            <span className="text-xs font-medium text-white/60">All systems operational</span>
+            <span className="text-xs font-medium text-white/60">Connected to Ecentrix</span>
           </div>
 
           <h2 className="mb-4 text-3xl font-bold leading-tight tracking-tight text-white">
-            Trace every request.
+            Generate logbook
             <br />
-            <span className="text-[var(--accent)]">Resolve before impact.</span>
+            <span className="text-[var(--accent)]">from your attendance.</span>
           </h2>
           <p className="mb-8 text-sm leading-relaxed text-white/50">
-            Full-stack observability that follows a single trace across
-            microservices, databases, and edge functions. Sub-millisecond
-            overhead. Zero blind spots.
+            Automatically pull your check-in/check-out data and format it
+            into a clean logbook. No more manual entries.
           </p>
 
-          {/* Stats */}
           <div className="flex gap-8">
             <div>
-              <p className="font-mono text-2xl font-bold text-white" style={{ fontVariantNumeric: 'tabular-nums' }}>99.97%</p>
-              <p className="mt-0.5 text-xs text-white/40">Uptime SLA</p>
+              <p className="font-mono text-2xl font-bold text-white" style={{ fontVariantNumeric: 'tabular-nums' }}>Auto</p>
+              <p className="mt-0.5 text-xs text-white/40">Logbook gen</p>
             </div>
             <div>
-              <p className="font-mono text-2xl font-bold text-white" style={{ fontVariantNumeric: 'tabular-nums' }}>&lt;8ms</p>
-              <p className="mt-0.5 text-xs text-white/40">Overhead</p>
+              <p className="font-mono text-2xl font-bold text-white" style={{ fontVariantNumeric: 'tabular-nums' }}>PDF</p>
+              <p className="mt-0.5 text-xs text-white/40">Export format</p>
             </div>
             <div>
-              <p className="font-mono text-2xl font-bold text-white" style={{ fontVariantNumeric: 'tabular-nums' }}>2.4M</p>
-              <p className="mt-0.5 text-xs text-white/40">Spans / sec</p>
+              <p className="font-mono text-2xl font-bold text-white" style={{ fontVariantNumeric: 'tabular-nums' }}>Real-time</p>
+              <p className="mt-0.5 text-xs text-white/40">Sync status</p>
             </div>
           </div>
         </div>
