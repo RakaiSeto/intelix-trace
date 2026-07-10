@@ -84,7 +84,6 @@ export default function DashboardPage() {
       if (result.success) {
         setActivityMap(result.data)
       } else {
-        setActivityMap({})
         setError('Failed to fetch activities. Please try again.')
       }
     } catch (err) {
