@@ -12,6 +12,7 @@ import {
   Warning,
 } from '@phosphor-icons/react'
 import { fetchCalendarFn } from '#/lib/activities'
+import { generateLogbookPdfClient as generateLogbookPdf, type LogbookFormData } from '#/lib/exportPdf'
 
 interface Activity {
   act_id: string
@@ -46,6 +47,22 @@ export default function DashboardPage() {
   const [searched, setSearched] = useState(false)
   const [selectedDay, setSelectedDay] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [showExportModal, setShowExportModal] = useState(false)
+  const [downloading, setDownloading] = useState(false)
+  const [selectedWeeks, setSelectedWeeks] = useState<string[]>(['all'])
+  const [exportForm, setExportForm] = useState<LogbookFormData>(() => {
+    try {
+      const saved = localStorage.getItem('logbookExportForm')
+      if (saved) return JSON.parse(saved) as LogbookFormData
+    } catch {}
+    return {
+      nama: '',
+      nim: '',
+      dosenPembimbing: '',
+      programStudi: 'Sarjana Terapan Teknik Informatika',
+      pembimbingLapangan: '',
+    }
+  })
 
   const [user, setUser] = useState<Record<string, unknown> | null>(null)
 
@@ -56,6 +73,14 @@ export default function DashboardPage() {
       setUser(null)
     }
   }, [])
+  useEffect(() => {
+    if (!showExportModal) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowExportModal(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [showExportModal])
 
   const userId = (user?.user_id as string) || (user?.username as string) || ''
   const userName = (user?.user_name as string) || userId
@@ -71,6 +96,28 @@ export default function DashboardPage() {
     const key = ISO(year, month, selectedDay)
     return activityMap[key] || []
   }, [selectedDay, year, month, activityMap])
+  const weeks = useMemo(() => {
+    const result: { label: string; start: number; end: number }[] = []
+    const daysInMonth = DAYS_IN_MONTH(year, month)
+    let weekStart = 1
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const date = new Date(year, month, d)
+      const dayOfWeek = date.getDay()
+
+      // End of week: Sunday or last day of month
+      if (dayOfWeek === 0 || d === daysInMonth) {
+        result.push({
+          label: `Minggu ${result.length + 1} (${weekStart}-${d})`,
+          start: weekStart,
+          end: d,
+        })
+        weekStart = d + 1
+      }
+    }
+
+    return result
+  }, [year, month])
 
   const handleSearch = useCallback(async () => {
     setLoading(true)
@@ -134,24 +181,24 @@ export default function DashboardPage() {
   }
 
   function handleExport() {
-    const rows = [['Date', 'Project', 'Task', 'Detail', 'Overtime']]
-    for (const act of Object.values(activityMap).flat()) {
-      rows.push([
-        act.act_date.substring(0, 10),
-        act.act_project,
-        act.act_task,
-        act.act_detail.replace(/\n/g, ' '),
-        act.is_overtime ? 'Yes' : 'No',
-      ])
+    setShowExportModal(true)
+  }
+
+  async function handleDownloadPdf() {
+    if (!exportForm.nama.trim() || !exportForm.nim.trim()) {
+      alert('Nama dan NIM wajib diisi.')
+      return
     }
-    const csv = rows.map(r => r.map(c => `"${c}"`).join(',')).join('\n')
-    const blob = new Blob([csv], { type: 'text/csv' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `logbook-${userId}-${year}-${String(month + 1).padStart(2, '0')}.csv`
-    a.click()
-    URL.revokeObjectURL(url)
+    setDownloading(true)
+    try {
+      localStorage.setItem('logbookExportForm', JSON.stringify(exportForm))
+      await generateLogbookPdf(exportForm, activityMap, year, month, selectedWeeks.join(','))
+      setShowExportModal(false)
+    } catch (err) {
+      alert('Gagal generate PDF: ' + (err instanceof Error ? err.message : String(err)))
+    } finally {
+      setDownloading(false)
+    }
   }
 
   return (
@@ -278,7 +325,7 @@ export default function DashboardPage() {
                     className="flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] px-3 py-1.5 text-xs font-medium text-[var(--ink-soft)] transition-all duration-200 hover:border-[var(--border-strong)] hover:text-[var(--ink)]"
                   >
                     <ArrowDown className="h-3 w-3" weight="bold" />
-                    CSV
+                    Export
                   </button>
                 )}
               </div>
@@ -403,6 +450,164 @@ export default function DashboardPage() {
           </div>
         )}
       </main>
+      {/* Export Modal */}
+      {showExportModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm"
+          onClick={() => setShowExportModal(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-xl"
+            onClick={e => e.stopPropagation()}
+          >
+            <h2 className="mb-4 text-lg font-bold text-[var(--ink)]">Export Logbook</h2>
+            <div className="space-y-3">
+              {/* Nama */}
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[var(--ink-muted)]">
+                  Nama <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={exportForm.nama}
+                  onChange={e => setExportForm(f => ({ ...f, nama: e.target.value }))}
+                  className="w-full rounded-xl border border-[var(--input-border)] bg-[var(--input-bg)] px-3 py-2.5 text-sm text-[var(--ink)] outline-none transition-all duration-200 focus:ring-2 focus:ring-[var(--input-focus)] focus:border-[var(--accent)]"
+                  placeholder="Masukkan nama lengkap"
+                />
+              </div>
+              {/* NIM */}
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[var(--ink-muted)]">
+                  NIM <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={exportForm.nim}
+                  onChange={e => setExportForm(f => ({ ...f, nim: e.target.value }))}
+                  className="w-full rounded-xl border border-[var(--input-border)] bg-[var(--input-bg)] px-3 py-2.5 text-sm text-[var(--ink)] outline-none transition-all duration-200 focus:ring-2 focus:ring-[var(--input-focus)] focus:border-[var(--accent)]"
+                  placeholder="Masukkan NIM"
+                />
+              </div>
+              {/* Dosen Pembimbing */}
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[var(--ink-muted)]">
+                  Dosen Pembimbing <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={exportForm.dosenPembimbing}
+                  onChange={e => setExportForm(f => ({ ...f, dosenPembimbing: e.target.value }))}
+                  className="w-full rounded-xl border border-[var(--input-border)] bg-[var(--input-bg)] px-3 py-2.5 text-sm text-[var(--ink)] outline-none transition-all duration-200 focus:ring-2 focus:ring-[var(--input-focus)] focus:border-[var(--accent)]"
+                  placeholder="Masukkan nama dosen pembimbing"
+                />
+              </div>
+              {/* Program Studi */}
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[var(--ink-muted)]">Program Studi</label>
+                <select
+                  value={exportForm.programStudi}
+                  onChange={e => setExportForm(f => ({ ...f, programStudi: e.target.value }))}
+                  className="w-full rounded-xl border border-[var(--input-border)] bg-[var(--input-bg)] px-3 py-2.5 text-sm text-[var(--ink)] outline-none transition-all duration-200 focus:ring-2 focus:ring-[var(--input-focus)] focus:border-[var(--accent)]"
+                >
+                  <option value="Sarjana Terapan Teknik Informatika">Sarjana Terapan Teknik Informatika</option>
+                  <option value="Sarjana Terapan Sistem Informasi Bisnis">Sarjana Terapan Sistem Informasi Bisnis</option>
+                </select>
+              </div>
+              {/* Pembimbing Lapangan */}
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[var(--ink-muted)]">
+                  Pembimbing Lapangan <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={exportForm.pembimbingLapangan}
+                  onChange={e => setExportForm(f => ({ ...f, pembimbingLapangan: e.target.value }))}
+                  className="w-full rounded-xl border border-[var(--input-border)] bg-[var(--input-bg)] px-3 py-2.5 text-sm text-[var(--ink)] outline-none transition-all duration-200 focus:ring-2 focus:ring-[var(--input-focus)] focus:border-[var(--accent)]"
+                  placeholder="Masukkan nama pembimbing lapangan"
+                />
+              </div>
+              {/* Mitra Industri (readonly) */}
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[var(--ink-muted)]">Nama Mitra Industri</label>
+                <input
+                  type="text"
+                  value="PT. Intelix Global Crossing"
+                  readOnly
+                  className="w-full cursor-not-allowed rounded-xl border border-[var(--input-border)] bg-[var(--surface-raised)] px-3 py-2.5 text-sm text-[var(--ink-muted)]"
+                />
+              </div>
+              {/* Pilih Minggu */}
+              {weeks.length > 0 && (
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-[var(--ink-muted)]">Pilih Minggu</label>
+                  <div className="rounded-xl border border-[var(--input-border)] bg-[var(--input-bg)] p-3">
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={selectedWeeks.includes('all')}
+                        onChange={e => {
+                          if (e.target.checked) {
+                            setSelectedWeeks(['all'])
+                          } else {
+                            setSelectedWeeks([])
+                          }
+                        }}
+                        className="h-4 w-4 rounded border-[var(--input-border)] text-[var(--accent)] focus:ring-[var(--input-focus)]"
+                      />
+                      <span className="text-sm font-medium text-[var(--ink)]">Semua Minggu</span>
+                    </label>
+                    {!selectedWeeks.includes('all') && (
+                      <div className="mt-2 grid grid-cols-2 gap-2 border-t border-[var(--input-border)] pt-2">
+                        {weeks.map((w, i) => (
+                          <label key={i} className="flex items-center gap-2 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={selectedWeeks.includes(String(i + 1))}
+                              onChange={e => {
+                                if (e.target.checked) {
+                                  setSelectedWeeks(prev => [...prev, String(i + 1)])
+                                } else {
+                                  setSelectedWeeks(prev => prev.filter(w => w !== String(i + 1)))
+                                }
+                              }}
+                              className="h-4 w-4 rounded border-[var(--input-border)] text-[var(--accent)] focus:ring-[var(--input-focus)]"
+                            />
+                            <span className="text-sm text-[var(--ink)]">{w.label}</span>
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+            <div className="mt-6 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowExportModal(false)}
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-sm font-medium text-[var(--ink-soft)] transition-all duration-200 hover:border-[var(--border-strong)] hover:text-[var(--ink)]"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadPdf}
+                disabled={downloading}
+                className="flex items-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-white transition-all duration-200 hover:bg-[var(--accent-dim)] disabled:opacity-50"
+              >
+                {downloading ? (
+                  <>
+                    <span className="h-3 w-3 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                    Generating...
+                  </>
+                ) : (
+                  'Download PDF'
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
