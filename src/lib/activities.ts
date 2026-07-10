@@ -40,13 +40,35 @@ export const fetchCalendarFn = createServerFn({ method: 'POST' })
     url.searchParams.set('month', String(data.month))
     url.searchParams.set('user_id', data.userId)
 
-    const res = await fetch(url.toString(), {
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${data.token}`,
-      },
-    })
+    console.log(`[fetchCalendarFn] year=${data.year} month=${data.month} userId=${data.userId} token=${data.token ? data.token.slice(0, 12) + '...' : 'EMPTY'}`)
 
-    const json = (await res.json()) as CalendarResponse
+    let res: Response
+    try {
+      res = await fetch(url.toString(), {
+        headers: {
+          Authorization: `Bearer ${data.token}`,
+        },
+      })
+    } catch (err) {
+      console.error('[fetchCalendarFn] fetch error:', err)
+      throw new Error(`Network error: ${err instanceof Error ? err.message : 'unknown'}`)
+    }
+
+    if (!res.ok) {
+      const body = await res.text().catch(() => '<unreadable>')
+      console.error(`[fetchCalendarFn] upstream ${res.status}: ${body}`)
+      throw new Error(`Upstream API error ${res.status}: ${body}`)
+    }
+
+    let json: CalendarResponse
+    try {
+      json = (await res.json()) as CalendarResponse
+    } catch {
+      const text = await res.text().catch(() => '<unreadable>')
+      console.error(`[fetchCalendarFn] non-JSON response: ${text}`)
+      throw new Error('Upstream returned non-JSON response')
+    }
+
+    console.log(`[fetchCalendarFn] success=${json.success} keys=${json.data ? Object.keys(json.data).length : 0}`)
     return json
   })
