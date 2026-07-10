@@ -87,6 +87,7 @@ export default function DashboardPage() {
         setActivityMap({})
         setError('Failed to fetch activities. Please try again.')
       }
+    } catch (err) {
       setActivityMap({})
       const msg = err instanceof Error ? err.message : ''
       if (msg.includes('timeout') || msg.includes('Timeout') || msg.includes('abort')) {
