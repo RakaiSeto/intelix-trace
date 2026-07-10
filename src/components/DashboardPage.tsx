@@ -158,62 +158,23 @@ export default function DashboardPage() {
     <div className="flex min-h-dvh flex-col bg-[var(--bg)]">
       {/* Header */}
       <header className="flex-shrink-0 border-b border-[var(--border)] bg-[var(--surface)]">
-        <div className="page-wrap flex items-center justify-between px-4 py-2.5">
-          <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent)]">
-              <Pulse className="h-3.5 w-3.5 text-white" weight="bold" />
+        <div className="page-wrap flex items-center justify-between px-6 py-4">
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--accent)]">
+              <Pulse className="h-4.5 w-4.5 text-white" weight="bold" />
             </span>
-            <span className="text-xs font-bold tracking-tight text-[var(--ink)]">
+            <span className="text-base font-bold tracking-tight text-[var(--ink)]">
               Intelix<span className="font-medium text-[var(--ink-soft)]">Trace</span>
             </span>
           </div>
           <div className="flex items-center gap-3">
-            {searched && (
-              <div className="flex items-center gap-2">
-                <select
-                  value={month}
-                  onChange={e => { setMonth(Number(e.target.value)); setActivityMap({}); setSearched(false); setError(null); setSelectedDay(null) }}
-                  className="rounded-lg border border-[var(--input-border)] bg-[var(--input-bg)] px-2 py-1 text-xs text-[var(--ink)] outline-none"
-                >
-                  {MONTHS.map((name, i) => <option key={i} value={i}>{name}</option>)}
-                </select>
-                <select
-                  value={year}
-                  onChange={e => { setYear(Number(e.target.value)); setActivityMap({}); setSearched(false); setError(null); setSelectedDay(null) }}
-                  className="rounded-lg border border-[var(--input-border)] bg-[var(--input-bg)] px-2 py-1 text-xs text-[var(--ink)] outline-none"
-                >
-                  {Array.from({ length: 5 }, (_, i) => now.getFullYear() - 2 + i).map(y => (
-                    <option key={y} value={y}>{y}</option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  onClick={handleSearch}
-                  disabled={loading}
-                  className="flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-1 text-xs font-semibold text-white transition-all duration-200 hover:bg-[var(--accent-dim)] disabled:opacity-50"
-                >
-                  {loading ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-white/30 border-t-white" /> : <MagnifyingGlass className="h-3 w-3" weight="bold" />}
-                  Search
-                </button>
-                {Object.keys(activityMap).length > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleExport}
-                    className="flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-xs font-medium text-[var(--ink-soft)] transition-all duration-200 hover:border-[var(--border-strong)] hover:text-[var(--ink)]"
-                  >
-                    <ArrowDown className="h-3 w-3" weight="bold" />
-                    CSV
-                  </button>
-                )}
-              </div>
-            )}
-            <span className="hidden text-xs text-[var(--ink-muted)] sm:block">{userName}</span>
+            <span className="hidden text-sm text-[var(--ink-muted)] sm:block">{userName}</span>
             <button
               type="button"
               onClick={handleLogout}
-              className="flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[10px] font-medium text-[var(--ink-muted)] transition-all duration-200 hover:border-[var(--border-strong)] hover:text-[var(--ink)]"
+              className="flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--ink-muted)] transition-all duration-200 hover:border-[var(--border-strong)] hover:text-[var(--ink)]"
             >
-              <SignOut className="h-3 w-3" weight="bold" />
+              <SignOut className="h-3.5 w-3.5" weight="bold" />
             </button>
           </div>
         </div>
@@ -272,19 +233,61 @@ export default function DashboardPage() {
 
         {/* Calendar view */}
         {searched && (
-          <div className="flex flex-1 gap-4 overflow-hidden px-4 py-6 sm:px-8" style={{ height: '75dvh' }}>
-            {/* Calendar - shrinks when panel open */}
-            <div className={`flex min-h-0 flex-1 flex-col transition-all duration-300 ${selectedDay !== null ? 'w-[60%]' : 'w-full'}`}>
-              {/* Month nav */}
-              <div className="mb-4 flex flex-shrink-0 items-center justify-between">
-                <button type="button" onClick={prevMonth} className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--ink-soft)] transition-all duration-200 hover:border-[var(--border-strong)] hover:text-[var(--ink)]">
+          <div className="flex flex-1 flex-col overflow-hidden px-4 sm:px-8" style={{ height: '75dvh' }}>
+            {/* Controls bar */}
+            <div className="mb-4 flex flex-shrink-0 items-center justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-3">
+              <div className="flex items-center gap-3">
+                <button type="button" onClick={prevMonth} className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] text-[var(--ink-soft)] transition-all duration-200 hover:border-[var(--border-strong)] hover:text-[var(--ink)]">
                   <CaretLeft className="h-4 w-4" weight="bold" />
                 </button>
-                <h2 className="text-sm font-bold tracking-tight text-[var(--ink)]">{MONTHS[month]} {year}</h2>
-                <button type="button" onClick={nextMonth} className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--ink-soft)] transition-all duration-200 hover:border-[var(--border-strong)] hover:text-[var(--ink)]">
+                <h2 className="min-w-[140px] text-center text-sm font-bold tracking-tight text-[var(--ink)]">{MONTHS[month]} {year}</h2>
+                <button type="button" onClick={nextMonth} className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] text-[var(--ink-soft)] transition-all duration-200 hover:border-[var(--border-strong)] hover:text-[var(--ink)]">
                   <CaretRight className="h-4 w-4" weight="bold" />
                 </button>
               </div>
+              <div className="flex items-center gap-2">
+                <select
+                  value={month}
+                  onChange={e => { setMonth(Number(e.target.value)); setActivityMap({}); setSearched(false); setError(null); setSelectedDay(null) }}
+                  className="rounded-lg border border-[var(--input-border)] bg-[var(--input-bg)] px-3 py-1.5 text-xs text-[var(--ink)] outline-none"
+                >
+                  {MONTHS.map((name, i) => <option key={i} value={i}>{name}</option>)}
+                </select>
+                <select
+                  value={year}
+                  onChange={e => { setYear(Number(e.target.value)); setActivityMap({}); setSearched(false); setError(null); setSelectedDay(null) }}
+                  className="rounded-lg border border-[var(--input-border)] bg-[var(--input-bg)] px-3 py-1.5 text-xs text-[var(--ink)] outline-none"
+                >
+                  {Array.from({ length: 5 }, (_, i) => now.getFullYear() - 2 + i).map(y => (
+                    <option key={y} value={y}>{y}</option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={handleSearch}
+                  disabled={loading}
+                  className="flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-1.5 text-xs font-semibold text-white transition-all duration-200 hover:bg-[var(--accent-dim)] disabled:opacity-50"
+                >
+                  {loading ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-white/30 border-t-white" /> : <MagnifyingGlass className="h-3 w-3" weight="bold" />}
+                  Search
+                </button>
+                {Object.keys(activityMap).length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleExport}
+                    className="flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] px-3 py-1.5 text-xs font-medium text-[var(--ink-soft)] transition-all duration-200 hover:border-[var(--border-strong)] hover:text-[var(--ink)]"
+                  >
+                    <ArrowDown className="h-3 w-3" weight="bold" />
+                    CSV
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Calendar container */}
+            <div className="flex min-h-0 flex-1 gap-4">
+            {/* Calendar - shrinks when panel open */}
+            <div className={`flex min-h-0 flex-1 flex-col transition-all duration-300 ${selectedDay !== null ? 'w-[60%]' : 'w-full'}`}>
 
               {/* Error state */}
               {error && (
@@ -396,6 +399,7 @@ export default function DashboardPage() {
                 )}
               </div>
             )}
+          </div>
           </div>
         )}
       </main>
