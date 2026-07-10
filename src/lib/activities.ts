@@ -19,7 +19,7 @@ interface ActivitiesResponse {
   data: Activity[]
 }
 
-export const fetchActivitiesFn = createServerFn({ method: 'GET' })
+export const fetchActivitiesFn = createServerFn({ method: 'POST' })
   .validator((payload: unknown) => {
     if (!payload || typeof payload !== 'object') throw new Error('Invalid payload')
     const obj = payload as Record<string, unknown>
