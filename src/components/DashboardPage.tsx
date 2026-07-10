@@ -9,6 +9,7 @@ import {
   MagnifyingGlass,
   X,
   CalendarDots,
+  Warning,
 } from '@phosphor-icons/react'
 import { fetchActivitiesFn } from '#/lib/activities'
 
@@ -44,6 +45,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(false)
   const [searched, setSearched] = useState(false)
   const [selectedDay, setSelectedDay] = useState<number | null>(null)
+  const [error, setError] = useState<string | null>(null)
 
   const user = useMemo(() => {
     if (typeof window === 'undefined') return null
@@ -81,6 +83,7 @@ export default function DashboardPage() {
   const handleSearch = useCallback(async () => {
     setLoading(true)
     setSearched(true)
+    setError(null)
     setSelectedDay(null)
     const startDate = ISO(year, month, 1)
     const endDate = ISO(year, month, days)
@@ -89,9 +92,22 @@ export default function DashboardPage() {
       const result = await fetchActivitiesFn({
         data: { startDate, endDate, userId, token },
       })
-      setActivities(result.success ? result.data : [])
-    } catch {
+      if (result.success) {
+        setActivities(result.data)
+      } else {
+        setActivities([])
+        setError('Failed to fetch activities. Please try again.')
+      }
+    } catch (err) {
       setActivities([])
+      const msg = err instanceof Error ? err.message : ''
+      if (msg.includes('timeout') || msg.includes('Timeout')) {
+        setError('Request timed out. The server may be unreachable. Please try again later.')
+      } else if (msg.includes('fetch') || msg.includes('NetworkError')) {
+        setError('Network error. Please check your connection and try again.')
+      } else {
+        setError('Something went wrong. Please try again.')
+      }
     } finally {
       setLoading(false)
     }
@@ -109,6 +125,7 @@ export default function DashboardPage() {
     if (month === 0) setYear(y => y - 1)
     setActivities([])
     setSearched(false)
+    setError(null)
     setSelectedDay(null)
   }
 
@@ -117,6 +134,7 @@ export default function DashboardPage() {
     if (month === 11) setYear(y => y + 1)
     setActivities([])
     setSearched(false)
+    setError(null)
     setSelectedDay(null)
   }
 
@@ -142,7 +160,7 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="flex h-dvh flex-col bg-[var(--bg)]">
+    <div className="flex min-h-dvh flex-col bg-[var(--bg)]">
       {/* Header */}
       <header className="flex-shrink-0 border-b border-[var(--border)] bg-[var(--surface)]">
         <div className="page-wrap flex items-center justify-between px-4 py-2.5">
@@ -159,14 +177,14 @@ export default function DashboardPage() {
               <div className="flex items-center gap-2">
                 <select
                   value={month}
-                  onChange={e => { setMonth(Number(e.target.value)); setActivities([]); setSearched(false); setSelectedDay(null) }}
+                  onChange={e => { setMonth(Number(e.target.value)); setActivities([]); setSearched(false); setError(null); setSelectedDay(null) }}
                   className="rounded-lg border border-[var(--input-border)] bg-[var(--input-bg)] px-2 py-1 text-xs text-[var(--ink)] outline-none"
                 >
                   {MONTHS.map((name, i) => <option key={i} value={i}>{name}</option>)}
                 </select>
                 <select
                   value={year}
-                  onChange={e => { setYear(Number(e.target.value)); setActivities([]); setSearched(false); setSelectedDay(null) }}
+                  onChange={e => { setYear(Number(e.target.value)); setActivities([]); setSearched(false); setError(null); setSelectedDay(null) }}
                   className="rounded-lg border border-[var(--input-border)] bg-[var(--input-bg)] px-2 py-1 text-xs text-[var(--ink)] outline-none"
                 >
                   {Array.from({ length: 5 }, (_, i) => now.getFullYear() - 2 + i).map(y => (
@@ -208,7 +226,7 @@ export default function DashboardPage() {
 
       {/* Main content */}
       <main className="flex min-h-0 flex-1 flex-col">
-        {/* Hero search (shown when not searched) */}
+        {/* Hero search */}
         {!searched && (
           <div className="flex flex-1 items-center justify-center px-4">
             <div className="w-full max-w-md space-y-6 rise-in">
@@ -257,11 +275,11 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* Calendar view (shown after search) */}
+        {/* Calendar view */}
         {searched && (
-          <div className="flex min-h-0 flex-1 flex-col px-4 py-4">
+          <div className="flex min-h-0 flex-1 flex-col px-4 py-6 sm:px-8">
             {/* Month nav */}
-            <div className="mb-3 flex flex-shrink-0 items-center justify-between">
+            <div className="mb-4 flex flex-shrink-0 items-center justify-between">
               <button type="button" onClick={prevMonth} className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--ink-soft)] transition-all duration-200 hover:border-[var(--border-strong)] hover:text-[var(--ink)]">
                 <CaretLeft className="h-4 w-4" weight="bold" />
               </button>
@@ -271,20 +289,37 @@ export default function DashboardPage() {
               </button>
             </div>
 
-            {/* Calendar grid - constrained to viewport */}
-            <div className="min-h-0 flex-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3">
+            {/* Error state */}
+            {error && (
+              <div className="mb-4 flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 rise-in">
+                <Warning className="h-5 w-5 flex-shrink-0 text-red-500" weight="fill" />
+                <div className="flex-1">
+                  <p className="text-sm font-medium text-red-700">{error}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleSearch}
+                  className="rounded-lg bg-red-100 px-3 py-1 text-xs font-semibold text-red-700 transition-all duration-200 hover:bg-red-200"
+                >
+                  Retry
+                </button>
+              </div>
+            )}
+
+            {/* Calendar grid - max height constrained */}
+            <div className="mx-auto w-full max-w-3xl rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
               {loading ? (
                 <SkeletonCalendar rows={rows} />
-              ) : (
-                <div className="flex h-full flex-col">
+              ) : !error ? (
+                <div className="flex flex-col">
                   {/* Day headers */}
-                  <div className="mb-1 grid flex-shrink-0 grid-cols-7 gap-1">
+                  <div className="mb-2 grid grid-cols-7 gap-1">
                     {DAYS.map(d => (
                       <div key={d} className="py-1.5 text-center text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">{d}</div>
                     ))}
                   </div>
                   {/* Cells */}
-                  <div className="grid min-h-0 flex-1 grid-cols-7 gap-1" style={{ gridTemplateRows: `repeat(${rows}, 1fr)` }}>
+                  <div className="grid grid-cols-7 gap-1" style={{ gridTemplateRows: `repeat(${rows}, minmax(4rem, 1fr))` }}>
                     {Array.from({ length: firstDay }, (_, i) => <div key={`e-${i}`} />)}
                     {Array.from({ length: days }, (_, i) => {
                       const day = i + 1
@@ -299,7 +334,7 @@ export default function DashboardPage() {
                           key={day}
                           type="button"
                           onClick={() => setSelectedDay(isSelected ? null : day)}
-                          className={`group flex min-h-0 flex-col rounded-xl border p-1.5 text-left transition-all duration-200 ${
+                          className={`group flex min-h-[4rem] flex-col rounded-xl border p-2 text-left transition-all duration-200 ${
                             isSelected
                               ? 'border-[var(--accent)] bg-[var(--accent)]/8 ring-1 ring-[var(--accent)]/20'
                               : isToday
@@ -311,9 +346,9 @@ export default function DashboardPage() {
                         >
                           <span className={`text-[11px] font-semibold ${isToday ? 'text-[var(--accent)]' : 'text-[var(--ink)]'}`}>{day}</span>
                           {has && (
-                            <div className="mt-0.5 min-h-0 flex-1 overflow-hidden">
+                            <div className="mt-1 flex-1 overflow-hidden">
                               {acts.slice(0, 2).map(a => (
-                                <div key={a.act_id} className="mb-0.5 truncate rounded bg-[var(--accent)]/10 px-1 py-px text-[9px] font-medium leading-tight text-[var(--accent-dim)]" title={a.act_detail}>
+                                <div key={a.act_id} className="mb-0.5 truncate rounded bg-[var(--accent)]/10 px-1.5 py-0.5 text-[9px] font-medium leading-tight text-[var(--accent-dim)]" title={a.act_detail}>
                                   {a.act_task}
                                 </div>
                               ))}
@@ -325,7 +360,7 @@ export default function DashboardPage() {
                     })}
                   </div>
                 </div>
-              )}
+              ) : null}
             </div>
           </div>
         )}
@@ -377,13 +412,13 @@ export default function DashboardPage() {
 
 function SkeletonCalendar({ rows }: { rows: number }) {
   return (
-    <div className="flex h-full flex-col animate-pulse">
-      <div className="mb-1 grid grid-cols-7 gap-1">
+    <div className="flex animate-pulse flex-col">
+      <div className="mb-2 grid grid-cols-7 gap-1">
         {DAYS.map(d => <div key={d} className="py-1.5 text-center text-[10px] font-semibold text-[var(--ink-muted)]/40">{d}</div>)}
       </div>
-      <div className="grid min-h-0 flex-1 grid-cols-7 gap-1" style={{ gridTemplateRows: `repeat(${rows}, 1fr)` }}>
+      <div className="grid grid-cols-7 gap-1" style={{ gridTemplateRows: `repeat(${rows}, minmax(4rem, 1fr))` }}>
         {Array.from({ length: rows * 7 }, (_, i) => (
-          <div key={i} className="rounded-xl bg-[var(--surface-raised)] p-1.5">
+          <div key={i} className="min-h-[4rem] rounded-xl bg-[var(--surface-raised)] p-2">
             <div className="mb-1 h-2.5 w-4 rounded bg-[var(--border)]" />
             {i % 3 === 0 && <div className="h-2 w-full rounded bg-[var(--border)]/50" />}
             {i % 5 === 0 && <div className="mt-0.5 h-2 w-3/4 rounded bg-[var(--border)]/30" />}
